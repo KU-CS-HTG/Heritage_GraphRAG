@@ -1,0 +1,66 @@
+# 경주 문화유산 온톨로지 v1 초안 — 역량 질문 5개 기준 (heritage_preprocess.py의 CSV와 칸 이름을 맞춤)
+# ⚠ 초안입니다. 확인·수정할 것은 CQ_md/heritage_schema_draft.md 6장 참고.
+@prefix kg:   <https://example.org/kg#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ── 클래스 ────────────────────────────────────────────────
+kg:Heritage     a owl:Class ; rdfs:label "문화유산" .
+kg:Designation  a owl:Class ; rdfs:label "종목(국보·보물·사적…)" .
+kg:HeritageType a owl:Class ; rdfs:label "유형(장신구·탑·무덤…)" .
+kg:Organization a owl:Class ; rdfs:label "관리기관" .
+kg:Era          a owl:Class ; rdfs:label "시대(원문 표기)" .
+kg:Site         a owl:Class ; rdfs:label "유적(출토지·사찰)" .
+kg:Person       a owl:Class ; rdfs:label "인물" .
+kg:Event        a owl:Class ; rdfs:label "사건" .
+kg:Activity     a owl:Class ; rdfs:label "활동 기록(어느 유산 본문에서, 누가, 어느 사건에서, 무슨 역할)" .
+
+# ── 관계(객체 속성) ───────────────────────────────────────
+kg:hasDesignation  a owl:ObjectProperty ; rdfs:label "종목이다"       ; rdfs:domain kg:Heritage ; rdfs:range kg:Designation .
+kg:ofType          a owl:ObjectProperty ; rdfs:label "유형이다"       ; rdfs:domain kg:Heritage ; rdfs:range kg:HeritageType .
+kg:managedBy       a owl:ObjectProperty ; rdfs:label "관리기관이 관리한다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Organization .
+kg:fromEra         a owl:ObjectProperty ; rdfs:label "시대에 속한다(원문)" ; rdfs:domain kg:Heritage ; rdfs:range kg:Era .
+kg:partOfSite      a owl:ObjectProperty ; rdfs:label "유적에 속한다·출토됐다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Site .
+kg:representedBy   a owl:ObjectProperty ; rdfs:label "유적 자체를 가리키는 유산" ; rdfs:domain kg:Site ; rdfs:range kg:Heritage .
+kg:mentionsPerson  a owl:ObjectProperty ; rdfs:label "본문에 인물이 나온다 [추정]" ; rdfs:domain kg:Heritage ; rdfs:range kg:Person .
+kg:mentionsEvent   a owl:ObjectProperty ; rdfs:label "본문에 사건이 나온다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Event .
+kg:mentionsHeritage a owl:ObjectProperty ; rdfs:label "본문에 다른 유산의 이름이 나온다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Heritage .
+kg:inHeritage      a owl:ObjectProperty ; rdfs:label "활동이 적힌 유산" ; rdfs:domain kg:Activity ; rdfs:range kg:Heritage .
+kg:byPerson        a owl:ObjectProperty ; rdfs:label "활동한 인물" ; rdfs:domain kg:Activity ; rdfs:range kg:Person .
+kg:duringEvent     a owl:ObjectProperty ; rdfs:label "활동이 있던 사건" ; rdfs:domain kg:Activity ; rdfs:range kg:Event .
+
+# ── 값(데이터 속성) ───────────────────────────────────────
+kg:heritageId   a owl:DatatypeProperty ; rdfs:label "유산 키(원본 id, 청크·임베딩의 heritage_id와 같음)" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string .
+kg:no           a owl:DatatypeProperty ; rdfs:label "원본 목록 번호" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string .
+kg:name         a owl:DatatypeProperty ; rdfs:label "명칭" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string .
+kg:overview     a owl:DatatypeProperty ; rdfs:label "설명문 원문" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string .
+kg:kindName     a owl:DatatypeProperty ; rdfs:label "종목 이름 (키)" ; rdfs:domain kg:Designation ; rdfs:range xsd:string .
+kg:kindCode     a owl:DatatypeProperty ; rdfs:label "종목 코드" ; rdfs:domain kg:Designation ; rdfs:range xsd:string .
+kg:typeId       a owl:DatatypeProperty ; rdfs:label "유형 키" ; rdfs:domain kg:HeritageType ; rdfs:range xsd:string .
+kg:typeName     a owl:DatatypeProperty ; rdfs:label "유형 이름(분류 4단, 없으면 2단)" ; rdfs:domain kg:HeritageType ; rdfs:range xsd:string .
+kg:bcodeName    a owl:DatatypeProperty ; rdfs:label "유형 분류 2단" ; rdfs:domain kg:HeritageType ; rdfs:range xsd:string .
+kg:gcodeName    a owl:DatatypeProperty ; rdfs:label "유형 분류 1단(유물·유적건조물…)" ; rdfs:domain kg:HeritageType ; rdfs:range xsd:string .
+kg:orgId        a owl:DatatypeProperty ; rdfs:label "관리기관 키" ; rdfs:domain kg:Organization ; rdfs:range xsd:string .
+kg:orgName      a owl:DatatypeProperty ; rdfs:label "관리기관 이름" ; rdfs:domain kg:Organization ; rdfs:range xsd:string .
+kg:isMasked     a owl:DatatypeProperty ; rdfs:label "이름이 가려진 개인인가" ; rdfs:domain kg:Organization ; rdfs:range xsd:boolean .
+kg:eraId        a owl:DatatypeProperty ; rdfs:label "시대 키" ; rdfs:domain kg:Era ; rdfs:range xsd:string .
+kg:eraRaw       a owl:DatatypeProperty ; rdfs:label "시대 원문 표기(고치지 않음)" ; rdfs:domain kg:Era ; rdfs:range xsd:string .
+kg:siteId       a owl:DatatypeProperty ; rdfs:label "유적 키" ; rdfs:domain kg:Site ; rdfs:range xsd:string .
+kg:siteName     a owl:DatatypeProperty ; rdfs:label "유적 이름(천마총·감은사…)" ; rdfs:domain kg:Site ; rdfs:range xsd:string .
+kg:personId     a owl:DatatypeProperty ; rdfs:label "인물 키" ; rdfs:domain kg:Person ; rdfs:range xsd:string .
+kg:personName   a owl:DatatypeProperty ; rdfs:label "인물 이름" ; rdfs:domain kg:Person ; rdfs:range xsd:string .
+kg:personType   a owl:DatatypeProperty ; rdfs:label "인물 유형(왕·승려·의병·무신…)" ; rdfs:domain kg:Person ; rdfs:range xsd:string .
+kg:eventId      a owl:DatatypeProperty ; rdfs:label "사건 키" ; rdfs:domain kg:Event ; rdfs:range xsd:string .
+kg:eventName    a owl:DatatypeProperty ; rdfs:label "사건 이름" ; rdfs:domain kg:Event ; rdfs:range xsd:string .
+kg:activityId   a owl:DatatypeProperty ; rdfs:label "활동 기록 키" ; rdfs:domain kg:Activity ; rdfs:range xsd:string .
+
+# ── 관계에 붙는 값(Neo4j에서는 관계 프로퍼티) — 도우미가 도메인을 못 읽으므로 설명으로만 적는다 ─
+kg:roleEst a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:label "역할 [추정] — 관계 mentionsPerson에서는 건립·창건/완성/유언/능묘/사건/기록·문화/언급, Activity에서는 의병/순절·전사/참전·공훈" .
+kg:inName  a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "인물이 명칭에 들어 있는가 — 관계 mentionsPerson에 붙음" .
+kg:evidence a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:label "근거 문장 — 관계 mentionsPerson과 Activity에 붙음" .
+kg:siteRule a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:label "유적을 정한 규칙(이름/본문 출토) — 관계 partOfSite에 붙음" .

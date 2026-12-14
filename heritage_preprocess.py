@@ -149,6 +149,8 @@ UIBYEONG = re.compile(r"의병")
 MARTYR = re.compile(r"순절|순국|전사")
 # 우선순위: 의병 > 순절·전사 > 참전·공훈. 같은 문장에 인물과 사건이 함께 나올 때만 이어 준다
 # (원본에는 '인물이 사건에 참여했다'를 나타내는 칸이 없어 문장 안 함께 나옴으로 만든다).
+# 한 줄이 '어느 유산의 본문에서 · 누가 · 어느 사건에서 · 무슨 역할'이라 활동 기록(Activity) 노드 하나가 된다 —
+# 인물-사건만 이으면 최진립이 스치듯 나온 다른 유산까지 딸려 와서, 유산 칸(heritage_id)을 함께 둔다.
 PRIORITY = {"의병": 0, "순절·전사": 1, "참전·공훈": 2}
 
 
@@ -236,7 +238,7 @@ def main(src: str, out_dir: str) -> None:
             eras[era] = {"era_id": f"E{len(eras) + 1:03d}", "era_raw": era}
 
         heritages.append({"heritage_id": hid, "no": rec["no"], "name": name, "kind_name": kind,
-                          "gcode_name": g, "type_id": types[tkey]["type_id"],
+                          "type_id": types[tkey]["type_id"],
                           "org_id": orgs[admin]["org_id"], "era_id": eras[era]["era_id"] if era else None,
                           "overview": text})
 
@@ -256,8 +258,8 @@ def main(src: str, out_dir: str) -> None:
             if rx.search(text):
                 h_event.append({"heritage_id": hid, "event_id": EVENT_ID[e]})
         for (p, e), (role, evid) in person_event_pairs(text).items():
-            p_event.append({"heritage_id": hid, "person_id": PERSON_ID[p], "event_id": EVENT_ID[e],
-                            "role_est": role, "evidence": evid})
+            p_event.append({"activity_id": f"A{len(p_event) + 1:04d}", "heritage_id": hid, "person_id": PERSON_ID[p],
+                            "event_id": EVENT_ID[e], "role_est": role, "evidence": evid})
 
     # 유적 노드에 '유적 자체' 유산 이어 주기 — 이름이 '경주 감은사지'처럼 유적 이름뿐인 유산
     for h in heritages:
