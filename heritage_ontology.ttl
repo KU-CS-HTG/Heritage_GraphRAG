@@ -1,5 +1,5 @@
 # 경주 문화유산 온톨로지 v1 초안 — 역량 질문 5개 기준 (heritage_preprocess.py의 CSV와 칸 이름을 맞춤)
-# ⚠ 초안입니다. 확인·수정할 것은 CQ_md/heritage_schema_draft.md 6장 참고.
+# ⚠ 초안입니다. 확인·수정할 것은 docs/heritage_schema_draft.md 6장 참고.
 @prefix kg:   <https://example.org/kg/> .
 @prefix dct:  <http://purl.org/dc/terms/> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
