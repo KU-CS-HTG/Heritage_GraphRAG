@@ -5,7 +5,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `heritage_ontology.ttl` | 클래스 10개, 관계 13개, 값 32개를 적은 온톨로지 |
+| `heritage_ontology.ttl` | 클래스 10개, 관계 11개, 값 28개를 적은 온톨로지 |
 | `heritage_schema.cypher` | 고유 제약, 인덱스, CSV → 관계 대응표, CQ 5개의 Cypher 질의 |
 | `heritage_schema_check.py` | `kg_helpers.py`로 coverage, 매핑, CSV 칸 이름 일치를 점검 |
 | `11_경주문화유산_스키마설계.ipynb` | 강의 노트북 11 방식의 설계 노트북(실행 결과 포함). 시대 롤백용 셀 3개가 `⚠️ 롤백 대상`으로 따로 있음 |
@@ -20,7 +20,7 @@
 **아직 하지 않은 것**
 - Neo4j에 적재하지 않았습니다. 아래 기준값은 전처리 CSV를 pandas로 세어 얻은 값입니다.
 - `cq_lint`는 아직 돌리지 않았습니다(6장 확인 6).
-- 도우미는 "안 쓰인 이름 0개"를 목표로 보는데, 이 초안은 7개가 남습니다(6장 확인 15).
+- "안 쓰인 이름"은 0개입니다. 전처리를 먼저 만들면서 딸려 온 6개(`kind_code`, `bcode_name`, `is_masked`, `person_type`, `MENTIONS_EVENT`, `REPRESENTED_BY`)는 뺐습니다.
 
 ---
 
@@ -43,7 +43,7 @@
 | 원본 열 | 종류 수 | 판단 | 이유 |
 |---|---|---|---|
 | 종목 `ccmaName` | 12 | 노드 `Designation` | CQ3의 답("종목별")이 이름이고 여러 유산이 공유합니다 |
-| 유형 `gcode>bcode>scode` | 85 | 노드 `HeritageType` | CQ2 "유형별" 분류의 축. 분류 4단 이름이 없으면 2단 이름을 씁니다 |
+| 유형 `gcode>bcode>scode` | 82 | 노드 `HeritageType` | CQ2 "유형별" 분류의 축. 분류 4단 이름이 없으면 2단 이름을 쓰고, 1단+이름이 같으면 한 노드로 합칩니다 |
 | 관리기관 `ccbaAdmin` | 64 | 노드 `Organization` | CQ2·CQ4에서 필터이자 답입니다 |
 | 시대 `ccceName` | 116 | **노드 `Era` 6개(삼국·신라·통일신라·고려·조선·근대) + 값 `era_raw`(원문) + 값 `era_basis`(근거)** | 원문 116종은 98종이 유산 1건뿐이라 노드로 쓸모가 없습니다. 원문 조건 질문은 `era_raw`로, 시대 이동은 `Era`로 풉니다 |
 | 출토지·사찰 | 29 | 노드 `Site` | CQ2 출토지별, CQ4 사찰의 축 |
@@ -61,9 +61,7 @@
 (Heritage)-[:MANAGED_BY]->(Organization)
 (Heritage)-[:FROM_ERA]->(Era)                         // 시대를 못 정한 유산은 관계 없음(114건)
 (Heritage)-[:PART_OF_SITE {rule}]->(Site)              // 출토지·사찰 (77건)
-(Site)-[:REPRESENTED_BY]->(Heritage)                   // '경주 감은사지'처럼 유적 자체인 유산 (9곳)
 (Heritage)-[:MENTIONS_PERSON {role_est, in_name, evidence}]->(Person)
-(Heritage)-[:MENTIONS_EVENT]->(Event)
 (Heritage)-[:MENTIONS_HERITAGE]->(Heritage)            // 본문에 다른 유산 이름이 통째로 나옴(36건)
 (Activity {role_est, evidence})-[:IN_HERITAGE]->(Heritage)
 (Activity)-[:BY_PERSON]->(Person)
@@ -74,12 +72,12 @@
 | 클래스 | 키 | 값 |
 |---|---|---|
 | Heritage | `heritage_id`(원본 `id`) | `no`, `name`, `overview`, `era_raw`, `era_basis` |
-| Designation | `kind_name` | `kind_code` |
-| HeritageType | `type_id` | `type_name`, `bcode_name`, `gcode_name` |
-| Organization | `org_id` | `org_name`, `is_masked` |
+| Designation | `kind_name` | — |
+| HeritageType | `type_id` | `type_name`, `gcode_name` |
+| Organization | `org_id` | `org_name` |
 | Era | `era_id` | `era_name` |
 | Site | `site_id` | `site_name` |
-| Person | `person_id` | `person_name`, `person_type` |
+| Person | `person_id` | `person_name` |
 | Event | `event_id` | `event_name` |
 | Activity | `activity_id` | `role_est`, `evidence` |
 | Chunk | `chunk_id` | `chunk_order`, `text`, `emb_row`, `embedding`(npy에서 적재) |
@@ -120,17 +118,16 @@
 | 11 | **CQ4가 이름 문자열에 기대는 부분** | 석탑을 `name CONTAINS '석탑'`으로, 유물을 본문에 석탑 이름이 나오는 것(`MENTIONS_HERITAGE`)으로 찾음 | 다른 사찰은 이름 규칙이 안 맞을 수 있음. 일반화하려면 유물-탑 관계를 따로 지정 |
 | 12 | **관계 이름과 라벨 영문 표기** | `FROM_ERA`, `MANAGED_BY` 등은 팀이 앞서 정한 이름을 따름. 나머지는 새로 지음 | 팀 설계와 이름을 맞출 것(예: `FOUNDED_BY`를 `MENTIONS_PERSON {role_est}`로 대체한 점) |
 | 13 | **키를 `heritage_id`(원본 `id`)로 한 것** | 청크·임베딩의 `heritage_id`와 같은 값 | `no`는 값으로만 남음. 문서에서 `no`로 인용하고 있어 둘을 함께 둠 |
-| 14 | **이름이 가려진 개인 관리자**(`이＊＊＊` 등) | `Organization`에 그대로 두고 `is_masked`만 표시 | 개인 정보가 가려진 값이라 노드로 두는 것이 맞는지 확인 |
-| 15 | **어느 CQ에도 안 쓰인 이름 7개**(키 8개는 제외): `kg:mentionsEvent`, `kg:representedBy`, `kg:overview`, `kg:personType`, `kg:isMasked`, `kg:kindCode`, `kg:bcodeName` | 노트북의 원칙(안 쓰이면 뺀다)에 따르면 뺄 후보. 지금은 남겨 둠 | `mentionsEvent`는 Activity와 겹치고, `overview`는 근거 확인용이라 CQ1·5에 넣으면 남길 수 있음. 나머지는 빼면 전처리 칸도 같이 줄임 |
 
 ### 결정된 것
 
 | 항목 | 결정 |
 |---|---|
 | 1. Activity | **노드**로 둠 |
-| 2. 종목·유형 | **노드**로 둠(`Designation` 12종, `HeritageType` 85종) |
+| 2. 종목·유형 | **노드**로 둠(`Designation` 12종, `HeritageType` 82종) |
 | 3. 시대 | Era 6개 노드 + `era_raw` 값 + `era_basis` 값(`원문`/`연대 추정`). 연대 추정 15건은 롤백 가능 |
 | 4. Chunk | **스키마에 넣음**(`Chunk` 노드, `CHUNK_OF`, 벡터 인덱스) |
+| 5. 안 쓰인 이름 6개 | **모두 뺌**(`kind_code`, `bcode_name`, `is_masked`, `person_type`, `MENTIONS_EVENT`, `REPRESENTED_BY`) |
 | CQ3 | "통일신라 시대 모든 문화유산을 종목별로 분류했을 때 종목별 문화유산 개수는 각각 몇 개인가?"로 바꿈. Era 노드로 풀며 정답은 보물 43·사적 34·국보 18·시도유형문화유산 5·문화유산자료 2(합계 102) |
 
 **CQ3의 답은 롤백에 따라 달라집니다.** 질문이 시대 노드 기준이라 연대 추정 3건(안압지 출토 금동판 불상, 용강동 고분, 춘양교지와 월정교지)이 답에 들어 있습니다. 롤백하면 합계가 102건에서 99건으로 줄고 보물 42·사적 32가 됩니다. 시대 칸이 비어 있는 111건은 통일신라 유산이 있더라도 세지 못합니다. `era_raw`로 거는 원문 조건 질의는 `heritage_schema.cypher`의 CQ3-c에 남겼습니다.
@@ -139,6 +136,6 @@
 
 ## 7. 다음 단계
 
-1. 위 6장 1~4번과 15번을 먼저 정해 주세요. 정해지면 `.ttl`, `.cypher`, 전처리를 한꺼번에 맞춥니다.
+1. 6장 5번 이하(내용 확인)를 팀에서 확인해 수정합니다. 구조 결정(1~4번)은 끝났습니다.
 2. 고친 뒤 `python heritage_schema_check.py`로 coverage·매핑·CSV 일치를 다시 확인합니다.
 3. Neo4j에 적재한 뒤 `heritage_schema.cypher`의 CQ 질의 결과를 4장의 기준값과 맞춰 봅니다.

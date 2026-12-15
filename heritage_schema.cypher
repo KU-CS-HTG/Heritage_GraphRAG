@@ -24,9 +24,7 @@ CREATE INDEX organization_nm IF NOT EXISTS FOR (n:Organization) ON (n.org_name);
 //                    org_id    → (Heritage)-[:MANAGED_BY]->(Organization)
 //                    era_id    → (Heritage)-[:FROM_ERA]->(Era)            (비어 있으면 관계 없음)
 // heritage_site.csv  → (Heritage)-[:PART_OF_SITE {rule}]->(Site)
-// sites.csv          heritage_id → (Site)-[:REPRESENTED_BY]->(Heritage)    (비어 있으면 관계 없음)
 // heritage_person.csv→ (Heritage)-[:MENTIONS_PERSON {role_est, in_name, evidence}]->(Person)
-// heritage_event.csv → (Heritage)-[:MENTIONS_EVENT]->(Event)
 // heritage_ref.csv   → (Heritage)-[:MENTIONS_HERITAGE]->(Heritage)
 // chunks.csv         → (Chunk {chunk_id, chunk_order, text, emb_row, embedding})-[:CHUNK_OF]->(Heritage)
 //                      embedding은 CSV에 없다: 적재할 때 heritage_emb.npy의 emb_row번째 줄을 읽어 넣는다

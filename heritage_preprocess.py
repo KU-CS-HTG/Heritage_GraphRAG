@@ -279,7 +279,7 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
     orgs: dict[str, dict] = {}
     sites: dict[str, dict] = {}
     heritages = []
-    h_site, h_person, p_event, h_event, h_ref = [], [], [], [], []
+    h_site, h_person, p_event, h_ref = [], [], [], []
 
     for rec in raw:
         hid = rec["id"]                                  # 청크·임베딩의 heritage_id와 같은 값 — 벡터 검색과 그대로 잇는다
@@ -287,15 +287,15 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
         text = clean_text = "\n".join(l.strip() for l in str(rec.get("content") or "").splitlines() if l.strip())
 
         kind = clean(rec["ccmaName"])
-        kinds.setdefault(kind, {"kind_name": kind, "kind_code": clean(rec["ccbaKdcd"])})
+        kinds.setdefault(kind, {"kind_name": kind})
 
         g, b, s = clean(rec.get("gcodeName")), clean(rec.get("bcodeName")), clean(rec.get("scodeName"))
-        tkey = (g, b, s)
+        tkey = (g, s or b or g)               # 유형 = 1단 + (4단 없으면 2단) 이름 — 같은 이름이면 한 노드
         if tkey not in types:
-            types[tkey] = {"type_id": f"T{len(types) + 1:03d}", "type_name": s or b or g, "bcode_name": b, "gcode_name": g}
+            types[tkey] = {"type_id": f"T{len(types) + 1:03d}", "type_name": s or b or g, "gcode_name": g}
 
         admin = clean(rec["ccbaAdmin"])
-        orgs.setdefault(admin, {"org_id": f"O{len(orgs) + 1:03d}", "org_name": admin, "is_masked": "*" in admin})
+        orgs.setdefault(admin, {"org_id": f"O{len(orgs) + 1:03d}", "org_name": admin})
 
         era_raw = raw_strip(rec.get("ccceName"))         # CQ3 — 원문은 한 글자도 고치지 않고 값으로 둔다
         era_name, era_basis = era_of(str(rec["no"]), era_raw, infer_era)
@@ -308,7 +308,7 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
         # 유적 — 이름 → 본문 순
         found = [(k, "이름") for k, _ in sites_from_name(name)] or [(k, "본문 출토") for k in sites_from_text(text)]
         for site_name, rule in found:
-            sites.setdefault(site_name, {"site_id": f"S{len(sites) + 1:03d}", "site_name": site_name, "heritage_id": None})
+            sites.setdefault(site_name, {"site_id": f"S{len(sites) + 1:03d}", "site_name": site_name})
             h_site.append({"heritage_id": hid, "site_id": sites[site_name]["site_id"], "rule": rule})
 
         # 인물 · 사건
@@ -317,21 +317,9 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
                 for role, evid in mention_roles(text, name, rx):
                     h_person.append({"heritage_id": hid, "person_id": PERSON_ID[p], "role_est": role,
                                      "in_name": bool(rx.search(name)), "evidence": evid})
-        for e, rx in EVENT_RX.items():
-            if rx.search(text):
-                h_event.append({"heritage_id": hid, "event_id": EVENT_ID[e]})
         for (p, e), (role, evid) in person_event_pairs(text).items():
             p_event.append({"activity_id": f"A{len(p_event) + 1:04d}", "heritage_id": hid, "person_id": PERSON_ID[p],
                             "event_id": EVENT_ID[e], "role_est": role, "evidence": evid})
-
-    # 유적 노드에 '유적 자체' 유산 이어 주기 — 이름이 '경주 감은사지'처럼 유적 이름뿐인 유산
-    for h in heritages:
-        bare = re.sub(r"^경주\s*", "", h["name"])
-        m = SITE_TOKEN.match(bare)
-        if m and not NOT_SITE.search(bare):
-            key = m.group(1) + ("총" if m.group(2) == "총" else "사")
-            if key in sites and sites[key]["heritage_id"] is None:
-                sites[key]["heritage_id"] = h["heritage_id"]
 
     # 유산 간 언급(석탑 → 그 탑에서 나온 사리장엄구): 본문에 다른 유산의 이름이 통째로 나오면 잇는다(CQ4)
     squashed = {h["heritage_id"]: squash(h["name"]) for h in heritages}
@@ -341,7 +329,7 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
             if oid != h["heritage_id"] and len(sq) >= 8 and sq in body:       # 8자 미만 짧은 이름은 오탐이 많아 뺀다
                 h_ref.append({"heritage_id": h["heritage_id"], "ref_heritage_id": oid})
 
-    persons = [{"person_id": PERSON_ID[p], "person_name": p, "person_type": t} for p, (t, _) in PERSONS.items()]
+    persons = [{"person_id": PERSON_ID[p], "person_name": p} for p in PERSONS]       # 인물 유형은 전처리 안에서만 쓴다(PERSONS)
     events = [{"event_id": EVENT_ID[e], "event_name": e} for e in EVENTS]
 
     tables = {
@@ -355,7 +343,6 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
         "events": pd.DataFrame(events),
         "heritage_site": pd.DataFrame(h_site),
         "heritage_person": pd.DataFrame(h_person),
-        "heritage_event": pd.DataFrame(h_event),
         "person_event": pd.DataFrame(p_event),
         "heritage_ref": pd.DataFrame(h_ref),
     }
