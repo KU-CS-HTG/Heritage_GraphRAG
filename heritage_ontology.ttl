@@ -15,7 +15,7 @@ kg:Heritage     a owl:Class ; rdfs:label "문화유산" .
 kg:Designation  a owl:Class ; rdfs:label "종목(국보·보물·사적…)" .
 kg:HeritageType a owl:Class ; rdfs:label "유형(장신구·탑·무덤…)" .
 kg:Organization a owl:Class ; rdfs:label "관리기관" .
-kg:Era          a owl:Class ; rdfs:label "시대(원문 표기)" .
+kg:Era          a owl:Class ; rdfs:label "시대(삼국·신라·통일신라·고려·조선·근대)" .
 kg:Site         a owl:Class ; rdfs:label "유적(출토지·사찰)" .
 kg:Person       a owl:Class ; rdfs:label "인물" .
 kg:Event        a owl:Class ; rdfs:label "사건" .
@@ -25,7 +25,7 @@ kg:Activity     a owl:Class ; rdfs:label "활동 기록(어느 유산 본문에�
 kg:hasDesignation  a owl:ObjectProperty ; rdfs:label "종목이다"       ; rdfs:domain kg:Heritage ; rdfs:range kg:Designation .
 kg:ofType          a owl:ObjectProperty ; rdfs:label "유형이다"       ; rdfs:domain kg:Heritage ; rdfs:range kg:HeritageType .
 kg:managedBy       a owl:ObjectProperty ; rdfs:label "관리기관이 관리한다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Organization .
-kg:fromEra         a owl:ObjectProperty ; rdfs:label "시대에 속한다(원문)" ; rdfs:domain kg:Heritage ; rdfs:range kg:Era .
+kg:fromEra         a owl:ObjectProperty ; rdfs:label "시대에 속한다(묶음)" ; rdfs:domain kg:Heritage ; rdfs:range kg:Era .
 kg:partOfSite      a owl:ObjectProperty ; rdfs:label "유적에 속한다·출토됐다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Site .
 kg:representedBy   a owl:ObjectProperty ; rdfs:label "유적 자체를 가리키는 유산" ; rdfs:domain kg:Site ; rdfs:range kg:Heritage .
 kg:mentionsPerson  a owl:ObjectProperty ; rdfs:label "본문에 인물이 나온다 [추정]" ; rdfs:domain kg:Heritage ; rdfs:range kg:Person .
@@ -50,7 +50,11 @@ kg:orgId        a owl:DatatypeProperty ; rdfs:label "관리기관 키" ; rdfs:do
 kg:orgName      a owl:DatatypeProperty ; rdfs:label "관리기관 이름" ; rdfs:domain kg:Organization ; rdfs:range xsd:string .
 kg:isMasked     a owl:DatatypeProperty ; rdfs:label "이름이 가려진 개인인가" ; rdfs:domain kg:Organization ; rdfs:range xsd:boolean .
 kg:eraId        a owl:DatatypeProperty ; rdfs:label "시대 키" ; rdfs:domain kg:Era ; rdfs:range xsd:string .
-kg:eraRaw       a owl:DatatypeProperty ; rdfs:label "시대 원문 표기(고치지 않음)" ; rdfs:domain kg:Era ; rdfs:range xsd:string .
+kg:eraName      a owl:DatatypeProperty ; rdfs:label "시대 이름(6개)" ; rdfs:domain kg:Era ; rdfs:range xsd:string .
+kg:eraRaw       a owl:DatatypeProperty ; rdfs:label "시대 원문 표기(고치지 않음, 116종)" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string ;
+    rdfs:comment "CQ3의 '원문 값에 통일신라가 포함된' 같은 조건은 Era가 아니라 이 값으로 건다." .
+kg:eraBasis     a owl:DatatypeProperty ; rdfs:label "시대를 묶은 근거 [추정] 원문/연대 추정" ; rdfs:domain kg:Heritage ; rdfs:range xsd:string ;
+    rdfs:comment "'원문'=원문에 시대 이름이 있음, '연대 추정'=연대·세기만 있어 사람이 정함(롤백 대상). 질문이 원문 기준이면 era_basis='원문'으로 거른다." .
 kg:siteId       a owl:DatatypeProperty ; rdfs:label "유적 키" ; rdfs:domain kg:Site ; rdfs:range xsd:string .
 kg:siteName     a owl:DatatypeProperty ; rdfs:label "유적 이름(천마총·감은사…)" ; rdfs:domain kg:Site ; rdfs:range xsd:string .
 kg:personId     a owl:DatatypeProperty ; rdfs:label "인물 키" ; rdfs:domain kg:Person ; rdfs:range xsd:string .

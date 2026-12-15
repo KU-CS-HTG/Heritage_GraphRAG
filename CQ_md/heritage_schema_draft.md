@@ -5,9 +5,10 @@
 
 | 파일 | 내용 |
 |---|---|
-| `heritage_ontology.ttl` | 클래스 9개, 관계 12개, 값 29개를 적은 온톨로지 |
+| `heritage_ontology.ttl` | 클래스 9개, 관계 12개, 값 27개를 적은 온톨로지 |
 | `heritage_schema.cypher` | 고유 제약, 인덱스, CSV → 관계 대응표, CQ 5개의 Cypher 질의 |
 | `heritage_schema_check.py` | `kg_helpers.py`로 coverage, 매핑, CSV 칸 이름 일치를 점검 |
+| `11_경주문화유산_스키마설계.ipynb` | 강의 노트북 11 방식의 설계 노트북(실행 결과 포함). 시대 롤백용 셀 3개가 `⚠️ 롤백 대상`으로 따로 있음 |
 | `kg_helpers.py` | 올려 주신 강의 도우미(수정 없이 복사) |
 | `heritage_preprocess.py` | 이 스키마의 칸 이름과 맞춘 전처리 (이번에 `activity_id`를 더하고 `gcode_name`을 `heritages.csv`에서 뺐습니다) |
 
@@ -44,7 +45,7 @@
 | 종목 `ccmaName` | 12 | 노드 `Designation` | CQ3의 답("종목별")이 이름이고 여러 유산이 공유합니다 |
 | 유형 `gcode>bcode>scode` | 85 | 노드 `HeritageType` | CQ2 "유형별" 분류의 축. 분류 4단 이름이 없으면 2단 이름을 씁니다 |
 | 관리기관 `ccbaAdmin` | 64 | 노드 `Organization` | CQ2·CQ4에서 필터이자 답입니다 |
-| 시대 `ccceName` | 116 | 노드 `Era` (원문 그대로) | CQ3이 원문 표기별 건수를 묻습니다 |
+| 시대 `ccceName` | 116 | **노드 `Era` 6개(삼국·신라·통일신라·고려·조선·근대) + 값 `era_raw`(원문) + 값 `era_basis`(근거)** | 원문 116종은 98종이 유산 1건뿐이라 노드로 쓸모가 없습니다. 원문 조건 질문은 `era_raw`로, 시대 이동은 `Era`로 풉니다 |
 | 출토지·사찰 | 29 | 노드 `Site` | CQ2 출토지별, CQ4 사찰의 축 |
 | 인물 | 72 | 노드 `Person` | CQ1·4·5의 중심 |
 | 사건 | 3 | 노드 `Event` | CQ1에서 인물 활동과 이어집니다 |
@@ -57,7 +58,7 @@
 (Heritage)-[:HAS_DESIGNATION]->(Designation)
 (Heritage)-[:OF_TYPE]->(HeritageType)
 (Heritage)-[:MANAGED_BY]->(Organization)
-(Heritage)-[:FROM_ERA]->(Era)                         // 시대가 빈 유산은 관계 없음(111건)
+(Heritage)-[:FROM_ERA]->(Era)                         // 시대를 못 정한 유산은 관계 없음(114건)
 (Heritage)-[:PART_OF_SITE {rule}]->(Site)              // 출토지·사찰 (77건)
 (Site)-[:REPRESENTED_BY]->(Heritage)                   // '경주 감은사지'처럼 유적 자체인 유산 (9곳)
 (Heritage)-[:MENTIONS_PERSON {role_est, in_name, evidence}]->(Person)
@@ -70,11 +71,11 @@
 
 | 클래스 | 키 | 값 |
 |---|---|---|
-| Heritage | `heritage_id`(원본 `id`) | `no`, `name`, `overview` |
+| Heritage | `heritage_id`(원본 `id`) | `no`, `name`, `overview`, `era_raw`, `era_basis` |
 | Designation | `kind_name` | `kind_code` |
 | HeritageType | `type_id` | `type_name`, `bcode_name`, `gcode_name` |
 | Organization | `org_id` | `org_name`, `is_masked` |
-| Era | `era_id` | `era_raw` |
+| Era | `era_id` | `era_name` |
 | Site | `site_id` | `site_name` |
 | Person | `person_id` | `person_name`, `person_type` |
 | Event | `event_id` | `event_name` |
@@ -88,7 +89,7 @@
 |---|---|---|
 | 1 | Activity(의병) → Event(임진·정유) → Heritage | 8건: 4836, 7738, 7743, 7755, 10727, 13819, 13939, 14045. 앞서 정한 의병 정답 집합과 같습니다. |
 | 2 | Site(천마총·금관총) ← Heritage → 유형(유물), 관리기관 | 천마총 10건(장신구 7, 동물화 1, 석공예 1, 청동용구 1), 금관총 2건(장신구 2). 모두 국립경주박물관 관리입니다. |
-| 3 | Era(원문에 '통일신라') ← Heritage → Designation | 전체 99건, 원문 표기 34종. 종목: 보물 42, 사적 32, 국보 18, 시도유형문화유산 5, 문화유산자료 2 |
+| 3 | Heritage(`era_raw`에 '통일신라') → Designation | 질문을 "종목별로 정리했을 때 가장 많은 종목은?"으로 바꿨습니다. 99건 중 **보물 42건**(사적 32, 국보 18, 시도유형문화유산 5, 문화유산자료 2). 원문 표기는 34종 |
 | 4 | 문무왕(건립·창건) ∩ 신문왕(완성) → Site → 석탑 → 언급하는 유물 → 관리기관 | 감은사(감은사지 3249, 동·서 삼층석탑 343) → 서 삼층석탑 사리장엄구(473) → 국립경주박물관 |
 | 5 | Person(선덕여왕) ← Heritage | 20건. 앞서 정한 정답 집합 19건에 진덕여왕릉(3242)이 더해집니다. |
 
@@ -105,7 +106,7 @@
 |---|---|---|---|
 | 1 | **Activity를 노드로 둘지.** 인물·사건·유산·역할을 한 줄로 묶는 방식 | 노드로 둠(위 5장 이유). `MENTIONS_PERSON`은 두 끝점뿐이라 관계 속성으로 둠 | 관계 속성으로 합치면 구조가 단순하지만 CQ1에 유산 정보를 어디에 둘지 다시 정해야 함 |
 | 2 | **종목·유형·시대를 노드로 둘지 값으로 둘지** | 모두 노드 | 값으로 바꾸면 `Heritage.kind_name`처럼 되어 노드가 줄지만 "종목 노드를 거치는 질의"가 사라짐 |
-| 3 | **시대를 원문 그대로 둔 것.** CQ3이 원문 표기를 묻기 때문입니다. | 정규화(통일신라, 조선 등 묶음) 없음. 116종이 서로 다른 노드 | 정규화한 `era_group`을 더하면 다른 질문에 좋지만 CQ3과 값이 달라질 수 있음 |
+| 3 | **시대 묶음(결정됨).** Era 6개 노드, 원문은 `era_raw`, 근거는 `era_basis` | 원문에 시대 이름이 있는 229건은 `원문`으로, 연대·세기만 있어 사람이 정한 15건(12 + 근대 3)은 `연대 추정`으로 묶음. 24건은 4개 밖이라 고려·근대 노드를 더함 | 15건은 `ERA_INFERRED`를 비우거나 `--no-infer-era`로 롤백(노트북의 ⚠️ 셀 3개). 시대 관계 없는 유산은 114건(빈 값 111 + 신생대·미상 3) |
 | 4 | **Chunk(설명문 조각·임베딩)를 스키마에 넣을지.** GraphRAG에서는 CQ1·CQ5가 서술을 만들어야 합니다. | 뺌. 5개 질문이 "무엇이 있나"만 묻기 때문(노트북의 `Chunk` 제거와 같은 판단). `overview`만 유산에 둠 | 넣으면 `heritage_chunks.json`·임베딩과 이어져 벡터 검색과 합칠 수 있음. `chunks.csv`는 이미 만들어짐 |
 | 5 | **인물 사전(`PERSONS`, 72명)에 빠진 인물** | 신라 왕 + CQ에 나온 인물 + 의병 인물만 | 사전에 없는 인물은 노드가 되지 않음. 이희룡의 아들 이문진 등 필요한 인물을 추가 |
 | 6 | **CQ 문장** | 위 1장 그대로 | `cq_lint`를 통과하게 CQ1·CQ5의 답의 모양(건수, 목록)을 드러내게 다듬기 |
@@ -118,6 +119,18 @@
 | 13 | **키를 `heritage_id`(원본 `id`)로 한 것** | 청크·임베딩의 `heritage_id`와 같은 값 | `no`는 값으로만 남음. 문서에서 `no`로 인용하고 있어 둘을 함께 둠 |
 | 14 | **이름이 가려진 개인 관리자**(`이＊＊＊` 등) | `Organization`에 그대로 두고 `is_masked`만 표시 | 개인 정보가 가려진 값이라 노드로 두는 것이 맞는지 확인 |
 | 15 | **어느 CQ에도 안 쓰인 이름 7개**(키 8개는 제외): `kg:mentionsEvent`, `kg:representedBy`, `kg:overview`, `kg:personType`, `kg:isMasked`, `kg:kindCode`, `kg:bcodeName` | 노트북의 원칙(안 쓰이면 뺀다)에 따르면 뺄 후보. 지금은 남겨 둠 | `mentionsEvent`는 Activity와 겹치고, `overview`는 근거 확인용이라 CQ1·5에 넣으면 남길 수 있음. 나머지는 빼면 전처리 칸도 같이 줄임 |
+
+### 결정된 것
+
+| 항목 | 결정 |
+|---|---|
+| 1. Activity | **노드**로 둠 |
+| 3. 시대 | Era 6개 노드 + `era_raw` 값 + `era_basis` 값(`원문`/`연대 추정`). 연대 추정 15건은 롤백 가능 |
+| CQ3 | "시대 원문 값에 '통일신라'가 포함된 모든 문화유산을 종목별로 정리했을 때 가장 많은 종목은?"으로 바꿈. 정답 보물 42건 |
+
+**시대 노드로 세면 값이 달라질 수 있습니다.** 통일신라시대 노드는 `원문` 99건 + `연대 추정` 3건 = 102건이라, 종목별로는 보물 43·사적 34·국보 18이 됩니다. "원문에 포함된" 조건 질문은 `era_raw`로 걸거나 `era_basis='원문'`을 함께 걸어야 99건과 맞습니다(두 방법 모두 `heritage_schema.cypher`에 있음).
+
+**연대 추정 15건 중 애매한 것**: 경주 황성동 고분(7세기 중반)은 통일(676) 이전이라 신라시대로 넣었지만 경계라 애매합니다. "고려시대 ∼ 조선후기"처럼 두 시대에 걸친 원문은 조선시대로 들어가고(원문 기준이라 `원문`으로 표시), "삼국(신라)시대"는 삼국시대로 들어갑니다.
 
 ## 7. 다음 단계
 
