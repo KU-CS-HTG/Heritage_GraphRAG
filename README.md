@@ -17,9 +17,9 @@ CQ(역량 질문) 정의  →  전처리(CSV)  →  온톨로지(스키마)  →
 
 | 단계 | 상태 | 산출물 |
 |---|---|---|
-| 역량 질문(CQ) 설계 | ✅ | `CQ_md/*_proposal.md`, `CQ_pdf/*.pdf` |
+| 역량 질문(CQ) 설계 | ✅ | 이 README 3장 (제안서 원문은 git 이력에 보관) |
 | 전처리 (JSON → 노드/관계 CSV) | ✅ | `heritage_preprocess.py` → `out/*.csv` |
-| 스키마 설계 (온톨로지·Cypher·검증) | ✅ 초안, 팀 검토 필요 | `heritage_ontology.ttl`, `heritage_schema.cypher`, `heritage_schema_check.py`, `11_경주문화유산_스키마설계.ipynb`, `CQ_md/heritage_schema_draft.md` |
+| 스키마 설계 (온톨로지·Cypher·검증) | ✅ 초안, 팀 검토 필요 | `heritage_ontology.ttl`, `heritage_schema.cypher`, `heritage_schema_check.py`, `11_경주문화유산_스키마설계.ipynb`, `docs/heritage_schema_draft.md` |
 | Neo4j 적재 + CQ 쿼리 검증 | ⬜ | (스타터 노트북 2·3절) |
 | 설명문(Chunk)에서 추출·벡터 검색, GraphRAG | ⬜ | (스타터 노트북 4·5절) |
 | 질문 실행·결과 저장·정리 | ⬜ | (스타터 노트북 6·7절) |
@@ -38,20 +38,22 @@ Heritage_GraphRAG/
 │   ├── common_questions.json       #   모든 조 공통 질문 5개
 │   └── 데이터_사전.md               #   칸의 뜻
 ├── 미니프로젝트_스타터.ipynb          # 수업 제공 스타터 (조가 채워 가는 노트북)
+├── 미니프로젝트_스타터_원본.ipynb      # 스타터 원본 (비교용)
 ├── heritage_preprocess.py          # 전처리: raw JSON → CSV 13종
 ├── heritage_ontology.ttl           # 온톨로지 (클래스 10 · 객체속성 11 · 데이터속성 28)
 ├── heritage_schema.cypher          # 제약·벡터 인덱스·CSV→관계 매핑·CQ1~5 Cypher
 ├── heritage_schema_check.py        # 온톨로지 검증 (coverage·매핑·CSV 열 일치)
 ├── kg_helpers.py                   # 수업 제공 헬퍼 (수정 없이 사용)
 ├── 11_경주문화유산_스키마설계.ipynb    # 스키마 설계 과정 노트북 (실행 결과 포함)
-├── CQ_md/                          # 설계 문서 (md)
-│   ├── uibyeong_question_proposal.md        # 의병 특별전 질문 제안
-│   ├── silla_founding_myth_proposal.md      # 신라 건국 설화 질문 제안
-│   ├── seondeok_exhibition_proposal.md      # 선덕여왕 특별전 질문 제안
-│   └── heritage_schema_draft.md             # 스키마 설계 근거·결정·확인 목록 ★
-├── CQ_pdf/                         # 위 제안서 PDF
-└── out/                            # 전처리 결과 CSV (git 무시, 직접 생성)
+├── docs/
+│   └── heritage_schema_draft.md    # 스키마 설계 근거·결정·확인 목록 ★
+└── out/                            # 전처리 결과 CSV (커밋돼 있음 — 아래 ⚠️ 참고)
 ```
+
+
+> ⚠️ **`out/` 의 커밋된 CSV는 이전 버전 스크립트 결과입니다.** 현재 `heritage_preprocess.py` 와 열이 다릅니다
+> (예: `eras.csv` 가 시대 6종이 아니라 원문 116종, `kinds.csv`·`organizations.csv` 에 이미 제거한 `kind_code`·`is_masked` 열 존재,
+> `heritage_event.csv`·`gcode_name`/`bcode_name` 열은 현 스키마에 없음). Neo4j 적재 전에 5장의 전처리 명령으로 **다시 생성해 커밋**해야 합니다.
 
 ---
 
@@ -69,7 +71,7 @@ Heritage_GraphRAG/
 | CQ5 | 선덕여왕 특별전 — 재위기 사건·업적 유산을 선정하고 각 유산이 선덕여왕과 어떻게 연결되는지 | **20건** (건립·창건 11, 능묘 3, 유언 2, 언급 2, 사건 2, 기록·문화 1) |
 
 질문 유형은 모두 **다중 홉(글)** 계열이며, 정답 집합과 합격 기준(예: 의병 8개 중 6개 이상)은
-`CQ_md/*_proposal.md` 에 있습니다.
+과거 커밋의 `CQ_md/*_proposal.md` 에 있었습니다(현재는 삭제됨, `git log -- CQ_md` 로 복원 가능).
 
 ---
 
@@ -163,7 +165,7 @@ git clone https://github.com/KU-CS-HTG/Heritage_GraphRAG.git
 cd Heritage_GraphRAG
 # Windows: .venv\Scripts\activate  /  macOS·Linux: source .venv/bin/activate
 
-# 2) 전처리 → out/*.csv
+# 2) 전처리 → out/*.csv (커밋된 out/ 을 덮어씀)
 python heritage_preprocess.py _data/heritage_raw.json out
 
 # 3) 스키마 검증
@@ -178,7 +180,7 @@ python heritage_schema_check.py
 
 ## 6. 앞으로 할 일
 
-### 6-1. 팀 확인·결정이 필요한 것 (자세한 내용: `CQ_md/heritage_schema_draft.md` 6장)
+### 6-1. 팀 확인·결정이 필요한 것 (자세한 내용: `docs/heritage_schema_draft.md` 6장)
 
 - [ ] **인물 사전 누락 점검** — 사전(72명)에 없는 인물이 설명문에 있는지
 - [ ] **역할 규칙 정확도** — 건립·창건/완성/능묘/유언/언급 분류 샘플 검수
@@ -215,5 +217,5 @@ python heritage_schema_check.py
 ## 7. 작업 규칙
 
 - PR 제목·본문은 **한국어**로 작성합니다. 개발 브랜치에서 작업하고 `main`으로 PR을 보냅니다.
-- 새 설명 문서는 `CQ_md/`, PDF는 `CQ_pdf/` 에 둡니다.
-- `out/`, `.env`, `__pycache__/` 는 커밋하지 않습니다.
+- 설계 문서는 `docs/` 에 둡니다.
+- `.env`, `__pycache__/`, `.venv` 는 커밋하지 않습니다(`.gitignore`).
