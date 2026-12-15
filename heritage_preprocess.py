@@ -24,7 +24,7 @@
 
 실행:  python heritage_preprocess.py <heritage_raw.json> [출력폴더] [--no-infer-era]
         (--no-infer-era: 연대만 보고 시대를 정한 유산(ERA_INFERRED)을 시대에 묶지 않는다 = 롤백)
-        (같은 폴더에 heritage_chunks.json이 있으면 chunks.csv도 만든다)
+        (같은 폴더에 heritage_chunks.json·heritage_emb_ids.json이 있으면 chunks.csv도 만든다 — 임베딩은 heritage_emb.npy의 emb_row번째 줄)
 """
 import json
 import re
@@ -359,11 +359,16 @@ def main(src: str, out_dir: str, infer_era: bool = True) -> None:
         "person_event": pd.DataFrame(p_event),
         "heritage_ref": pd.DataFrame(h_ref),
     }
+    # 설명문 조각(Chunk) — GraphRAG 검색용. 임베딩(1024차원)은 CSV에 풀어 쓰지 않고 heritage_emb.npy에 둔 채,
+    # emb_row(npy의 몇 번째 줄인가)만 적는다. 적재할 때 npy에서 읽어 Chunk.embedding으로 넣는다.
     chunks_path = Path(src).with_name("heritage_chunks.json")
+    emb_ids_path = Path(src).with_name("heritage_emb_ids.json")
     if chunks_path.exists():
         ch = json.loads(chunks_path.read_text(encoding="utf-8"))
+        emb_row = {cid: i for i, cid in enumerate(json.loads(emb_ids_path.read_text(encoding="utf-8")))} if emb_ids_path.exists() else {}
         tables["chunks"] = pd.DataFrame([{"chunk_id": c["chunk_id"], "heritage_id": c["heritage_id"],
-                                          "order": c["order"], "text": c["text"]} for c in ch])
+                                          "chunk_order": c["order"], "text": c["text"],
+                                          "emb_row": emb_row.get(c["chunk_id"])} for c in ch])
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False, encoding="utf-8-sig")   # 엑셀에서도 한글이 깨지지 않게
         print(f"{name:<16} {len(df):>6}줄  칸 {list(df.columns)}")
@@ -410,6 +415,11 @@ def check(t: dict[str, pd.DataFrame]) -> None:
     for hid in start & done:
         kids = ref[ref.ref_heritage_id == hid].heritage_id.tolist()
         print(f"     {h.loc[hid, 'name']}를 본문에서 언급하는 유산: {[h.loc[k, 'name'] for k in kids]}")
+
+    if "chunks" in t:
+        ck = t["chunks"]
+        print(f"청크 {len(ck)}건 · 유산 {ck.heritage_id.nunique()}건에 붙음 · 유산 없는 청크 {int((~ck.heritage_id.isin(h.index)).sum())}건 · "
+              f"emb_row 비어 있음 {int(ck.emb_row.isna().sum())}건")
 
     sd = hp[hp.person_id == pid["선덕여왕"]]
     print(f"CQ5 선덕여왕 유산 {sd.heritage_id.nunique()}건 · 역할 {sd.role_est.value_counts().to_dict()}")

@@ -11,23 +11,24 @@ O = Path(sys.argv[1] if len(sys.argv) > 1 else HERE / "out")
 onto, TXT = load_ontology(str(HERE / "heritage_ontology.ttl"))
 class_diagram(onto)
 needs={
- "CQ1":["kg:Heritage","kg:Activity","kg:Event","kg:Person","kg:inHeritage","kg:byPerson","kg:duringEvent","kg:roleEst","kg:eventName","kg:personName","kg:no","kg:name","kg:evidence"],
+ "CQ1":["kg:Heritage","kg:Chunk","kg:chunkOf","kg:chunkId","kg:chunkOrder","kg:text","kg:embRow","kg:embedding","kg:Activity","kg:Event","kg:Person","kg:inHeritage","kg:byPerson","kg:duringEvent","kg:roleEst","kg:eventName","kg:personName","kg:no","kg:name","kg:evidence"],
  "CQ2":["kg:Heritage","kg:Site","kg:partOfSite","kg:siteName","kg:managedBy","kg:Organization","kg:orgName","kg:ofType","kg:HeritageType","kg:typeName","kg:gcodeName"],
  "CQ3":["kg:Heritage","kg:fromEra","kg:Era","kg:eraName","kg:hasDesignation","kg:Designation","kg:kindName","kg:eraBasis","kg:eraRaw"],
  "CQ4":["kg:Heritage","kg:mentionsPerson","kg:Person","kg:personName","kg:partOfSite","kg:Site","kg:siteName","kg:name","kg:mentionsHeritage","kg:ofType","kg:gcodeName","kg:managedBy","kg:Organization","kg:orgName"],
- "CQ5":["kg:Heritage","kg:mentionsPerson","kg:Person","kg:personName","kg:no","kg:name"],
+ "CQ5":["kg:Heritage","kg:Chunk","kg:chunkOf","kg:chunkId","kg:chunkOrder","kg:text","kg:embRow","kg:embedding","kg:mentionsPerson","kg:Person","kg:personName","kg:no","kg:name"],
 }
 missing,unused=coverage(onto,needs)
-KEYS={"Heritage":"heritage_id","Designation":"kind_name","HeritageType":"type_id","Organization":"org_id","Era":"era_id","Site":"site_id","Person":"person_id","Event":"event_id","Activity":"activity_id"}
+KEYS={"Heritage":"heritage_id","Designation":"kind_name","HeritageType":"type_id","Organization":"org_id","Era":"era_id","Site":"site_id","Person":"person_id","Event":"event_id","Activity":"activity_id","Chunk":"chunk_id"}
 REL={"MENTIONS_PERSON":["role_est","in_name","evidence"],"PART_OF_SITE":["rule"]}
 schema=schema_from_ontology(onto,KEYS,rel_props=REL)
 mapping_table(schema); print(); print("매핑 안 된 것:",schema["not_mapped"] or "없음")
-CSV={"Heritage":"heritages","Designation":"kinds","HeritageType":"types","Organization":"organizations","Era":"eras","Site":"sites","Person":"persons","Event":"events","Activity":"person_event"}
-FK={"Heritage":{"kind_name","type_id","org_id","era_id"},"Site":{"heritage_id"},"Activity":{"heritage_id","person_id","event_id"}}
+CSV={"Heritage":"heritages","Designation":"kinds","HeritageType":"types","Organization":"organizations","Era":"eras","Site":"sites","Person":"persons","Event":"events","Activity":"person_event","Chunk":"chunks"}
+FK={"Heritage":{"kind_name","type_id","org_id","era_id"},"Site":{"heritage_id"},"Activity":{"heritage_id","person_id","event_id"},"Chunk":{"heritage_id"}}
+NOT_IN_CSV={"Chunk":{"embedding"}}      # 임베딩은 CSV에 없고 heritage_emb.npy에서 적재
 ok=True
 for lb,f in CSV.items():
     cols=next(csv.reader(open(O / f'{f}.csv', encoding='utf-8-sig')))
-    props=set(schema["labels"][lb]["props"]); fk=FK.get(lb,set())
+    props=set(schema["labels"][lb]["props"])-NOT_IN_CSV.get(lb,set()); fk=FK.get(lb,set())
     a=[c for c in cols if c not in props and not (c in fk and c!=KEYS[lb])]; b=sorted(props-set(cols))
     ok&=not a and not b; print('✅' if not a and not b else '⚠️',lb,f,a,b)
 print('일치' if ok else '불일치')

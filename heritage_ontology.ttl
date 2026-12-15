@@ -20,6 +20,8 @@ kg:Site         a owl:Class ; rdfs:label "유적(출토지·사찰)" .
 kg:Person       a owl:Class ; rdfs:label "인물" .
 kg:Event        a owl:Class ; rdfs:label "사건" .
 kg:Activity     a owl:Class ; rdfs:label "활동 기록(어느 유산 본문에서, 누가, 어느 사건에서, 무슨 역할)" .
+kg:Chunk        a owl:Class ; rdfs:label "설명문 조각(검색 단위)" ;
+    rdfs:comment "GraphRAG 검색용. 5개 질문의 이름은 아니지만 CQ1·CQ5의 서술 근거 문장을 찾는 데 쓴다(팀 결정: 스키마에 포함)." .
 
 # ── 관계(객체 속성) ───────────────────────────────────────
 kg:hasDesignation  a owl:ObjectProperty ; rdfs:label "종목이다"       ; rdfs:domain kg:Heritage ; rdfs:range kg:Designation .
@@ -33,6 +35,7 @@ kg:mentionsEvent   a owl:ObjectProperty ; rdfs:label "본문에 사건이 나온
 kg:mentionsHeritage a owl:ObjectProperty ; rdfs:label "본문에 다른 유산의 이름이 나온다" ; rdfs:domain kg:Heritage ; rdfs:range kg:Heritage .
 kg:inHeritage      a owl:ObjectProperty ; rdfs:label "활동이 적힌 유산" ; rdfs:domain kg:Activity ; rdfs:range kg:Heritage .
 kg:byPerson        a owl:ObjectProperty ; rdfs:label "활동한 인물" ; rdfs:domain kg:Activity ; rdfs:range kg:Person .
+kg:chunkOf         a owl:ObjectProperty ; rdfs:label "조각이 속한 유산" ; rdfs:domain kg:Chunk ; rdfs:range kg:Heritage .
 kg:duringEvent     a owl:ObjectProperty ; rdfs:label "활동이 있던 사건" ; rdfs:domain kg:Activity ; rdfs:range kg:Event .
 
 # ── 값(데이터 속성) ───────────────────────────────────────
@@ -63,6 +66,13 @@ kg:personType   a owl:DatatypeProperty ; rdfs:label "인물 유형(왕·승려·
 kg:eventId      a owl:DatatypeProperty ; rdfs:label "사건 키" ; rdfs:domain kg:Event ; rdfs:range xsd:string .
 kg:eventName    a owl:DatatypeProperty ; rdfs:label "사건 이름" ; rdfs:domain kg:Event ; rdfs:range xsd:string .
 kg:activityId   a owl:DatatypeProperty ; rdfs:label "활동 기록 키" ; rdfs:domain kg:Activity ; rdfs:range xsd:string .
+
+kg:chunkId      a owl:DatatypeProperty ; rdfs:label "조각 키(유산 id-C01…)" ; rdfs:domain kg:Chunk ; rdfs:range xsd:string .
+kg:chunkOrder   a owl:DatatypeProperty ; rdfs:label "유산 안에서의 조각 순서" ; rdfs:domain kg:Chunk ; rdfs:range xsd:integer .
+kg:text         a owl:DatatypeProperty ; rdfs:label "조각 글" ; rdfs:domain kg:Chunk ; rdfs:range xsd:string .
+kg:embRow       a owl:DatatypeProperty ; rdfs:label "임베딩 줄 번호(heritage_emb.npy의 몇 번째 줄)" ; rdfs:domain kg:Chunk ; rdfs:range xsd:integer .
+kg:embedding    a owl:DatatypeProperty ; rdfs:label "임베딩 1024개 숫자(BGE-M3, 정규화) — CSV에는 없고 npy에서 적재" ; rdfs:domain kg:Chunk ; rdfs:range xsd:string ;
+    rdfs:comment "실제 값은 float 목록이다(RDF로는 목록 형을 못 적어 xsd:string으로 둠). Neo4j에서는 벡터 인덱스를 건다." .
 
 # ── 역할·근거 (Activity의 값) ──────────────────────────────
 kg:roleEst a owl:DatatypeProperty ; rdfs:label "활동 역할 [추정] 의병/순절·전사/참전·공훈" ;

@@ -9,6 +9,10 @@ CREATE CONSTRAINT site_key         IF NOT EXISTS FOR (n:Site)         REQUIRE n.
 CREATE CONSTRAINT person_key       IF NOT EXISTS FOR (n:Person)       REQUIRE n.person_id IS UNIQUE;
 CREATE CONSTRAINT event_key        IF NOT EXISTS FOR (n:Event)        REQUIRE n.event_id IS UNIQUE;
 CREATE CONSTRAINT activity_key     IF NOT EXISTS FOR (n:Activity)     REQUIRE n.activity_id IS UNIQUE;
+CREATE CONSTRAINT chunk_key        IF NOT EXISTS FOR (n:Chunk)        REQUIRE n.chunk_id IS UNIQUE;
+// 임베딩 벡터 인덱스 — Neo4j 5.11 이상. BGE-M3 1024차원, 정규화되어 있어 코사인 = 내적. (아직 적재해 돌려 보지 않았다)
+CREATE VECTOR INDEX chunk_embedding IF NOT EXISTS FOR (c:Chunk) ON (c.embedding)
+  OPTIONS {indexConfig: {`vector.dimensions`: 1024, `vector.similarity_function`: 'cosine'}};
 CREATE INDEX heritage_no     IF NOT EXISTS FOR (n:Heritage) ON (n.no);
 CREATE INDEX person_name     IF NOT EXISTS FOR (n:Person) ON (n.person_name);
 CREATE INDEX site_name       IF NOT EXISTS FOR (n:Site) ON (n.site_name);
@@ -24,6 +28,8 @@ CREATE INDEX organization_nm IF NOT EXISTS FOR (n:Organization) ON (n.org_name);
 // heritage_person.csv→ (Heritage)-[:MENTIONS_PERSON {role_est, in_name, evidence}]->(Person)
 // heritage_event.csv → (Heritage)-[:MENTIONS_EVENT]->(Event)
 // heritage_ref.csv   → (Heritage)-[:MENTIONS_HERITAGE]->(Heritage)
+// chunks.csv         → (Chunk {chunk_id, chunk_order, text, emb_row, embedding})-[:CHUNK_OF]->(Heritage)
+//                      embedding은 CSV에 없다: 적재할 때 heritage_emb.npy의 emb_row번째 줄을 읽어 넣는다
 // person_event.csv   → (Activity {activity_id, role_est, evidence})-[:IN_HERITAGE]->(Heritage),
 //                      (Activity)-[:BY_PERSON]->(Person), (Activity)-[:DURING_EVENT]->(Event)
 
@@ -62,3 +68,10 @@ RETURN DISTINCT site.site_name AS temple, tower.name AS tower, relic.name AS rel
 // CQ5 선덕여왕 특별전 — 선덕여왕이 나오는 유산과 연결 방식(역할)·근거 문장
 MATCH (h:Heritage)-[m:MENTIONS_PERSON]->(:Person {person_name:'선덕여왕'})
 RETURN h.no AS no, h.name AS name, m.role_est AS role, m.evidence AS evidence ORDER BY toInteger(h.no);
+
+// ── 검색 예 (GraphRAG): 질문 임베딩으로 비슷한 조각을 찾고, 조각의 유산에서 관계를 따라간다
+// $q_emb = 질문을 BGE-M3로 임베딩한 1024개 숫자
+CALL db.index.vector.queryNodes('chunk_embedding', 5, $q_emb) YIELD node AS c, score
+MATCH (c)-[:CHUNK_OF]->(h:Heritage)
+OPTIONAL MATCH (h)-[m:MENTIONS_PERSON]->(p:Person)
+RETURN h.no AS no, h.name AS name, c.text AS chunk, score, collect(DISTINCT p.person_name) AS persons ORDER BY score DESC;
