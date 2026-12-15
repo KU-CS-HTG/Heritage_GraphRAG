@@ -47,13 +47,11 @@ Heritage_GraphRAG/
 ├── 11_경주문화유산_스키마설계.ipynb    # 스키마 설계 과정 노트북 (실행 결과 포함)
 ├── docs/
 │   └── heritage_schema_draft.md    # 스키마 설계 근거·결정·확인 목록 ★
-└── out/                            # 전처리 결과 CSV (커밋돼 있음 — 아래 ⚠️ 참고)
+└── out/                            # 전처리 결과 CSV (커밋돼 있음, 스크립트로 재생성)
 ```
 
 
-> ⚠️ **`out/` 의 커밋된 CSV는 이전 버전 스크립트 결과입니다.** 현재 `heritage_preprocess.py` 와 열이 다릅니다
-> (예: `eras.csv` 가 시대 6종이 아니라 원문 116종, `kinds.csv`·`organizations.csv` 에 이미 제거한 `kind_code`·`is_masked` 열 존재,
-> `heritage_event.csv`·`gcode_name`/`bcode_name` 열은 현 스키마에 없음). Neo4j 적재 전에 5장의 전처리 명령으로 **다시 생성해 커밋**해야 합니다.
+> `out/` 의 CSV는 현재 `heritage_preprocess.py` 로 다시 생성한 결과입니다. 스크립트를 고치면 5장 명령으로 재생성해 함께 커밋합니다.
 
 ---
 
