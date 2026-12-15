@@ -5,8 +5,8 @@
         → 유산 · 사건(임진왜란/정유재란) · 인물 · 인물-사건 역할(의병 / 순절·전사 / 참전·공훈)
   CQ2 천마총·금관총에서 출토된 유물 중 국립경주박물관이 관리하는 유산을 출토지별·유형별로 분류
         → 출토지(Site) · 유산-출토지 · 유형(Type) · 관리기관(Organization)
-  CQ3 시대 원문 값에 '통일신라'가 포함된 모든 유산의 원문 시대 표기별·종목별 건수와 전체 건수
-        → 시대 원문(Era, 한 글자도 고치지 않음) · 종목(Kind)
+  CQ3 통일신라 시대 모든 문화유산을 종목별로 분류했을 때 종목별 문화유산 개수는 각각 몇 개인가?
+        → 시대 묶음(Era 6개) · 종목(Kind) · 묶은 근거(era_basis, 롤백용) · 시대 원문(Heritage.era_raw)
   CQ4 문무왕이 건립을 시작하고 신문왕이 완성한 사찰은? 그 석탑에서 발견된 유물과 관리기관은?
         → 인물-유산 역할(건립 시작 / 완성) · 사찰(Site) · 유산 간 언급(석탑 → 사리장엄구) · 관리기관
   CQ5 선덕여왕 특별전: 재위기의 사건·업적 유산을 고르고, 각 유산이 선덕여왕과 어떻게 이어지는지 설명
@@ -22,8 +22,9 @@
 - 09 셀 41    : 번호를 자릿수 채워 ID로 만든다(f"P{i:03d}")
 - 07 셀 13·08 : 노드마다 고유 키 칸 하나 → Neo4j 고유 제약 + MERGE 대상
 
-실행:  python heritage_preprocess.py <heritage_raw.json> [출력폴더]
-        (같은 폴더에 heritage_chunks.json이 있으면 chunks.csv도 만든다)
+실행:  python heritage_preprocess.py <heritage_raw.json> [출력폴더] [--no-infer-era]
+        (--no-infer-era: 연대만 보고 시대를 정한 유산(ERA_INFERRED)을 시대에 묶지 않는다 = 롤백)
+        (같은 폴더에 heritage_chunks.json·heritage_emb_ids.json이 있으면 chunks.csv도 만든다 — 임베딩은 heritage_emb.npy의 emb_row번째 줄)
 """
 import json
 import re
@@ -149,6 +150,8 @@ UIBYEONG = re.compile(r"의병")
 MARTYR = re.compile(r"순절|순국|전사")
 # 우선순위: 의병 > 순절·전사 > 참전·공훈. 같은 문장에 인물과 사건이 함께 나올 때만 이어 준다
 # (원본에는 '인물이 사건에 참여했다'를 나타내는 칸이 없어 문장 안 함께 나옴으로 만든다).
+# 한 줄이 '어느 유산의 본문에서 · 누가 · 어느 사건에서 · 무슨 역할'이라 활동 기록(Activity) 노드 하나가 된다 —
+# 인물-사건만 이으면 최진립이 스치듯 나온 다른 유산까지 딸려 와서, 유산 칸(heritage_id)을 함께 둔다.
 PRIORITY = {"의병": 0, "순절·전사": 1, "참전·공훈": 2}
 
 
@@ -201,8 +204,72 @@ def sites_from_text(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+# ── CQ3 — 시대 묶음(Era 6개) ────────────────────────────────
+# 원문(ccceName)은 116종이라 Heritage.era_raw에 그대로 두고, 같은 시대끼리 묶는 Era 노드는 6개만 둔다.
+# 묶은 근거는 Heritage.era_basis에 남긴다 — '원문'(원문에 시대 이름이 있다) / '연대 추정'(연대·세기만 있어 사람이 정했다).
+# '통일신라 포함' 같은 원문 조건 질문은 era_raw로, 시대 단위 질문은 Era로 푼다.
+ERA_NODES = ["삼국시대", "신라시대", "통일신라시대", "고려시대", "조선시대", "근대"]
+ERA_ID = {name: f"E{i:02d}" for i, name in enumerate(ERA_NODES, start=1)}
+
+
+def era_from_text(raw: str | None) -> str | None:
+    """원문에 시대 이름이 있으면 그 시대. 위에서부터 처음 맞는 규칙 — '통일신라'를 '신라'보다 먼저 본다."""
+    if not raw:
+        return None
+    if "통일신라" in raw:
+        return "통일신라시대"
+    if "삼국" in raw and "신라" not in raw.replace("삼국(신라)", ""):
+        return "삼국시대"
+    if "신라" in raw:
+        return "신라시대"
+    if "조선" in raw:                       # '고려시대 ∼ 조선후기'처럼 두 시대에 걸친 값은 조선으로 간다
+        return "조선시대"
+    if "고려" in raw:
+        return "고려시대"
+    if "근대" in raw:
+        return "근대"
+    return None
+
+
+# ▼▼▼ 롤백 대상 — 연대·세기만 적혀 있어 사람이 시대를 정한 것(era_basis = '연대 추정') ▼▼▼
+# {no: (시대, 근거)}.  이 표를 비우거나 `--no-infer-era`로 돌리면 이 유산들은 Era 관계가 없어지고 era_raw만 남는다.
+ERA_INFERRED: dict[str, tuple[str, str]] = {
+    # 세기·연대만 적힌 것 (9건)
+    "2474":  ("통일신라시대", "7세기 말 — 통일(676) 이후"),
+    "3313":  ("통일신라시대", "7c후반~8c전반"),
+    "3318":  ("신라시대",     "3c말~4c초 — 통일 이전 신라"),
+    "3327":  ("신라시대",     "7세기 중반 — 통일(676) 이전으로 봄(경계라 애매)"),
+    "3325":  ("통일신라시대", "경덕왕 19년(760)"),
+    "2271":  ("조선시대",     "16~17세기"),
+    "2472":  ("조선시대",     "1509~1614년"),
+    "2473":  ("조선시대",     "15~17세기 — 15세기는 조선 초(1392~)"),
+    "17345": ("조선시대",     "1573년(선조 6)"),
+    # 연도가 여러 개 적힌 조선 시기 기록물·불상 (3건)
+    "19746": ("조선시대",     "구안 1523년(중종 18), 신안 1741년(영조 17)"),
+    "19747": ("조선시대",     "당하제명기 1426년(세종 8), 도선생안 1622년(광해군 14)"),
+    "20619": ("조선시대",     "1609년(광해군 1) 조성, 1775년(영조 51) 개금보수"),
+}
+# 위 12건과 별도 — 근대 노드를 채우는 연도만 적힌 3건(근대 노드를 안 쓰면 이 표도 비운다)
+ERA_INFERRED_EXTRA: dict[str, tuple[str, str]] = {
+    "22232": ("근대", "1930년대"),
+    "15226": ("근대", "1932년경"),
+    "15228": ("근대", "1919년"),
+}
+# ▲▲▲ 롤백 대상 끝 ▲▲▲
+
+
+def era_of(no: str, raw: str | None, infer: bool) -> tuple[str | None, str | None]:
+    """(시대 노드 이름, 근거) — 근거는 '원문' · '연대 추정' · None(묶지 않음)."""
+    e = era_from_text(raw)
+    if e:
+        return e, "원문"
+    if infer and no in {**ERA_INFERRED, **ERA_INFERRED_EXTRA}:
+        return {**ERA_INFERRED, **ERA_INFERRED_EXTRA}[no][0], "연대 추정"
+    return None, None
+
+
 # ── 실행 ─────────────────────────────────────────────────
-def main(src: str, out_dir: str) -> None:
+def main(src: str, out_dir: str, infer_era: bool = True) -> None:
     raw = json.loads(Path(src).read_text(encoding="utf-8"))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -210,10 +277,9 @@ def main(src: str, out_dir: str) -> None:
     kinds: dict[str, dict] = {}
     types: dict[tuple, dict] = {}
     orgs: dict[str, dict] = {}
-    eras: dict[str, dict] = {}
     sites: dict[str, dict] = {}
     heritages = []
-    h_site, h_person, p_event, h_event, h_ref = [], [], [], [], []
+    h_site, h_person, p_event, h_ref = [], [], [], []
 
     for rec in raw:
         hid = rec["id"]                                  # 청크·임베딩의 heritage_id와 같은 값 — 벡터 검색과 그대로 잇는다
@@ -221,29 +287,28 @@ def main(src: str, out_dir: str) -> None:
         text = clean_text = "\n".join(l.strip() for l in str(rec.get("content") or "").splitlines() if l.strip())
 
         kind = clean(rec["ccmaName"])
-        kinds.setdefault(kind, {"kind_name": kind, "kind_code": clean(rec["ccbaKdcd"])})
+        kinds.setdefault(kind, {"kind_name": kind})
 
         g, b, s = clean(rec.get("gcodeName")), clean(rec.get("bcodeName")), clean(rec.get("scodeName"))
-        tkey = (g, b, s)
+        tkey = (g, s or b or g)               # 유형 = 1단 + (4단 없으면 2단) 이름 — 같은 이름이면 한 노드
         if tkey not in types:
-            types[tkey] = {"type_id": f"T{len(types) + 1:03d}", "type_name": s or b or g, "bcode_name": b, "gcode_name": g}
+            types[tkey] = {"type_id": f"T{len(types) + 1:03d}", "type_name": s or b or g, "gcode_name": g}
 
         admin = clean(rec["ccbaAdmin"])
-        orgs.setdefault(admin, {"org_id": f"O{len(orgs) + 1:03d}", "org_name": admin, "is_masked": "*" in admin})
+        orgs.setdefault(admin, {"org_id": f"O{len(orgs) + 1:03d}", "org_name": admin})
 
-        era = raw_strip(rec.get("ccceName"))             # CQ3 — 원문 그대로. 빈 값은 시대 노드를 만들지 않는다
-        if era and era not in eras:
-            eras[era] = {"era_id": f"E{len(eras) + 1:03d}", "era_raw": era}
+        era_raw = raw_strip(rec.get("ccceName"))         # CQ3 — 원문은 한 글자도 고치지 않고 값으로 둔다
+        era_name, era_basis = era_of(str(rec["no"]), era_raw, infer_era)
 
         heritages.append({"heritage_id": hid, "no": rec["no"], "name": name, "kind_name": kind,
-                          "gcode_name": g, "type_id": types[tkey]["type_id"],
-                          "org_id": orgs[admin]["org_id"], "era_id": eras[era]["era_id"] if era else None,
-                          "overview": text})
+                          "type_id": types[tkey]["type_id"],
+                          "org_id": orgs[admin]["org_id"], "era_id": ERA_ID[era_name] if era_name else None,
+                          "era_raw": era_raw, "era_basis": era_basis, "overview": text})
 
         # 유적 — 이름 → 본문 순
         found = [(k, "이름") for k, _ in sites_from_name(name)] or [(k, "본문 출토") for k in sites_from_text(text)]
         for site_name, rule in found:
-            sites.setdefault(site_name, {"site_id": f"S{len(sites) + 1:03d}", "site_name": site_name, "heritage_id": None})
+            sites.setdefault(site_name, {"site_id": f"S{len(sites) + 1:03d}", "site_name": site_name})
             h_site.append({"heritage_id": hid, "site_id": sites[site_name]["site_id"], "rule": rule})
 
         # 인물 · 사건
@@ -252,21 +317,9 @@ def main(src: str, out_dir: str) -> None:
                 for role, evid in mention_roles(text, name, rx):
                     h_person.append({"heritage_id": hid, "person_id": PERSON_ID[p], "role_est": role,
                                      "in_name": bool(rx.search(name)), "evidence": evid})
-        for e, rx in EVENT_RX.items():
-            if rx.search(text):
-                h_event.append({"heritage_id": hid, "event_id": EVENT_ID[e]})
         for (p, e), (role, evid) in person_event_pairs(text).items():
-            p_event.append({"heritage_id": hid, "person_id": PERSON_ID[p], "event_id": EVENT_ID[e],
-                            "role_est": role, "evidence": evid})
-
-    # 유적 노드에 '유적 자체' 유산 이어 주기 — 이름이 '경주 감은사지'처럼 유적 이름뿐인 유산
-    for h in heritages:
-        bare = re.sub(r"^경주\s*", "", h["name"])
-        m = SITE_TOKEN.match(bare)
-        if m and not NOT_SITE.search(bare):
-            key = m.group(1) + ("총" if m.group(2) == "총" else "사")
-            if key in sites and sites[key]["heritage_id"] is None:
-                sites[key]["heritage_id"] = h["heritage_id"]
+            p_event.append({"activity_id": f"A{len(p_event) + 1:04d}", "heritage_id": hid, "person_id": PERSON_ID[p],
+                            "event_id": EVENT_ID[e], "role_est": role, "evidence": evid})
 
     # 유산 간 언급(석탑 → 그 탑에서 나온 사리장엄구): 본문에 다른 유산의 이름이 통째로 나오면 잇는다(CQ4)
     squashed = {h["heritage_id"]: squash(h["name"]) for h in heritages}
@@ -276,7 +329,7 @@ def main(src: str, out_dir: str) -> None:
             if oid != h["heritage_id"] and len(sq) >= 8 and sq in body:       # 8자 미만 짧은 이름은 오탐이 많아 뺀다
                 h_ref.append({"heritage_id": h["heritage_id"], "ref_heritage_id": oid})
 
-    persons = [{"person_id": PERSON_ID[p], "person_name": p, "person_type": t} for p, (t, _) in PERSONS.items()]
+    persons = [{"person_id": PERSON_ID[p], "person_name": p} for p in PERSONS]       # 인물 유형은 전처리 안에서만 쓴다(PERSONS)
     events = [{"event_id": EVENT_ID[e], "event_name": e} for e in EVENTS]
 
     tables = {
@@ -284,21 +337,25 @@ def main(src: str, out_dir: str) -> None:
         "kinds": pd.DataFrame(kinds.values()),
         "types": pd.DataFrame(types.values()),
         "organizations": pd.DataFrame(orgs.values()),
-        "eras": pd.DataFrame(eras.values()),
+        "eras": pd.DataFrame([{"era_id": ERA_ID[n], "era_name": n} for n in ERA_NODES]),
         "sites": pd.DataFrame(sites.values()),
         "persons": pd.DataFrame(persons),
         "events": pd.DataFrame(events),
         "heritage_site": pd.DataFrame(h_site),
         "heritage_person": pd.DataFrame(h_person),
-        "heritage_event": pd.DataFrame(h_event),
         "person_event": pd.DataFrame(p_event),
         "heritage_ref": pd.DataFrame(h_ref),
     }
+    # 설명문 조각(Chunk) — GraphRAG 검색용. 임베딩(1024차원)은 CSV에 풀어 쓰지 않고 heritage_emb.npy에 둔 채,
+    # emb_row(npy의 몇 번째 줄인가)만 적는다. 적재할 때 npy에서 읽어 Chunk.embedding으로 넣는다.
     chunks_path = Path(src).with_name("heritage_chunks.json")
+    emb_ids_path = Path(src).with_name("heritage_emb_ids.json")
     if chunks_path.exists():
         ch = json.loads(chunks_path.read_text(encoding="utf-8"))
+        emb_row = {cid: i for i, cid in enumerate(json.loads(emb_ids_path.read_text(encoding="utf-8")))} if emb_ids_path.exists() else {}
         tables["chunks"] = pd.DataFrame([{"chunk_id": c["chunk_id"], "heritage_id": c["heritage_id"],
-                                          "order": c["order"], "text": c["text"]} for c in ch])
+                                          "chunk_order": c["order"], "text": c["text"],
+                                          "emb_row": emb_row.get(c["chunk_id"])} for c in ch])
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False, encoding="utf-8-sig")   # 엑셀에서도 한글이 깨지지 않게
         print(f"{name:<16} {len(df):>6}줄  칸 {list(df.columns)}")
@@ -325,9 +382,16 @@ def check(t: dict[str, pd.DataFrame]) -> None:
         adm = h.loc[ids, "org_id"].map(orgs_.org_name).value_counts().to_dict()
         print(f"CQ2 {site} 유산 {len(ids)}건 · 관리기관 {adm}")
 
-    eras = t["eras"].set_index("era_id").era_raw
-    ts = h[h.era_id.map(eras).fillna("").str.contains("통일신라")]
-    print(f"CQ3 '통일신라' 포함 {len(ts)}건 · 원문 표기 {ts.era_id.nunique()}종 · 종목 {ts.kind_name.value_counts().to_dict()}")
+    ts = h[h.era_raw.fillna("").str.contains("통일신라")]
+    top = ts.kind_name.value_counts()
+    en = t["eras"].set_index("era_id").era_name
+    tn = h[h.era_id.map(en) == "통일신라시대"]
+    print(f"CQ3 통일신라시대 노드 {len(tn)}건 · 종목별 {tn.kind_name.value_counts().to_dict()}")
+    only = tn[tn.era_basis == "원문"]
+    print(f"    (원문으로 묶인 것만 {len(only)}건 · 종목별 {only.kind_name.value_counts().to_dict()} = 롤백했을 때의 답)")
+    print(f"    참고: 원문에 '통일신라' 포함 {len(ts)}건 · 원문 표기 {ts.era_raw.nunique()}종")
+    print("    Era 노드별:", {en[k]: {b: int(n) for b, n in g.era_basis.value_counts().items()} for k, g in h.dropna(subset=["era_id"]).groupby("era_id")},
+          f"· 시대 관계 없음 {int(h.era_id.isna().sum())}건")
 
     hp = t["heritage_person"]
     mm, sm = pid["문무왕"], pid["신문왕"]
@@ -339,11 +403,18 @@ def check(t: dict[str, pd.DataFrame]) -> None:
         kids = ref[ref.ref_heritage_id == hid].heritage_id.tolist()
         print(f"     {h.loc[hid, 'name']}를 본문에서 언급하는 유산: {[h.loc[k, 'name'] for k in kids]}")
 
+    if "chunks" in t:
+        ck = t["chunks"]
+        print(f"청크 {len(ck)}건 · 유산 {ck.heritage_id.nunique()}건에 붙음 · 유산 없는 청크 {int((~ck.heritage_id.isin(h.index)).sum())}건 · "
+              f"emb_row 비어 있음 {int(ck.emb_row.isna().sum())}건")
+
     sd = hp[hp.person_id == pid["선덕여왕"]]
     print(f"CQ5 선덕여왕 유산 {sd.heritage_id.nunique()}건 · 역할 {sd.role_est.value_counts().to_dict()}")
 
 
 if __name__ == "__main__":
     here = Path(__file__).parent
-    main(sys.argv[1] if len(sys.argv) > 1 else str(here / "_data" / "heritage_raw.json"),
-         sys.argv[2] if len(sys.argv) > 2 else str(here / "out"))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if len(args) > 0 else str(here / "_data" / "heritage_raw.json"),
+         args[1] if len(args) > 1 else str(here / "out"),
+         infer_era="--no-infer-era" not in sys.argv)
