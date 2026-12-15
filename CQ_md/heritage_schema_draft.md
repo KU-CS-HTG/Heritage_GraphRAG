@@ -7,12 +7,19 @@
 |---|---|
 | `heritage_ontology.ttl` | 클래스 9개, 관계 12개, 값 29개를 적은 온톨로지 |
 | `heritage_schema.cypher` | 고유 제약, 인덱스, CSV → 관계 대응표, CQ 5개의 Cypher 질의 |
+| `heritage_schema_check.py` | `kg_helpers.py`로 coverage, 매핑, CSV 칸 이름 일치를 점검 |
+| `kg_helpers.py` | 올려 주신 강의 도우미(수정 없이 복사) |
 | `heritage_preprocess.py` | 이 스키마의 칸 이름과 맞춘 전처리 (이번에 `activity_id`를 더하고 `gcode_name`을 `heritages.csv`에서 뺐습니다) |
 
+**확인한 것** (`heritage_schema_check.py`, 강의 도우미 `kg_helpers.py` 사용)
+- `coverage`: CQ 5개 모두 필요한 이름이 설계에 있습니다(✅).
+- `schema_from_ontology`: 매핑 안 된 것이 없고, 제약 9개를 만들 수 있습니다.
+- CSV 칸 이름 ↔ 온톨로지 값 이름: 9개 클래스 모두 일치합니다.
+
 **아직 하지 않은 것**
-- 강의 도우미 `kg_helpers.py`와 `sif_ontology.ttl`을 받지 못해서, 도우미(`cq_lint`, `coverage`, `schema_from_ontology`)는 돌리지 못했습니다. 이 노트북에 `.ttl`을 넣어 돌리면 도우미가 읽는 모양과 다른 곳이 드러날 수 있습니다.
-- Neo4j에도 적재하지 않았습니다. 아래 기준값은 전처리 CSV를 pandas로 세어 얻은 값입니다.
-- 온톨로지 파일은 `rdflib`로 문법만 확인했고, CSV 칸 이름과 온톨로지 값 이름이 일치하는지도 직접 맞춰 봤습니다. 예외는 `role_est`·`evidence`로, 두 곳에 쓰이므로 의도적으로 도메인을 비웠습니다.
+- Neo4j에 적재하지 않았습니다. 아래 기준값은 전처리 CSV를 pandas로 세어 얻은 값입니다.
+- `cq_lint`는 아직 돌리지 않았습니다(6장 확인 6).
+- 도우미는 "안 쓰인 이름 0개"를 목표로 보는데, 이 초안은 7개가 남습니다(6장 확인 15).
 
 ---
 
@@ -110,9 +117,10 @@
 | 12 | **관계 이름과 라벨 영문 표기** | `FROM_ERA`, `MANAGED_BY` 등은 팀이 앞서 정한 이름을 따름. 나머지는 새로 지음 | 팀 설계와 이름을 맞출 것(예: `FOUNDED_BY`를 `MENTIONS_PERSON {role_est}`로 대체한 점) |
 | 13 | **키를 `heritage_id`(원본 `id`)로 한 것** | 청크·임베딩의 `heritage_id`와 같은 값 | `no`는 값으로만 남음. 문서에서 `no`로 인용하고 있어 둘을 함께 둠 |
 | 14 | **이름이 가려진 개인 관리자**(`이＊＊＊` 등) | `Organization`에 그대로 두고 `is_masked`만 표시 | 개인 정보가 가려진 값이라 노드로 두는 것이 맞는지 확인 |
+| 15 | **어느 CQ에도 안 쓰인 이름 7개**(키 8개는 제외): `kg:mentionsEvent`, `kg:representedBy`, `kg:overview`, `kg:personType`, `kg:isMasked`, `kg:kindCode`, `kg:bcodeName` | 노트북의 원칙(안 쓰이면 뺀다)에 따르면 뺄 후보. 지금은 남겨 둠 | `mentionsEvent`는 Activity와 겹치고, `overview`는 근거 확인용이라 CQ1·5에 넣으면 남길 수 있음. 나머지는 빼면 전처리 칸도 같이 줄임 |
 
 ## 7. 다음 단계
 
-1. 위 6장 1~4번을 먼저 정해 주세요. 정해지면 `.ttl`, `.cypher`, 전처리를 한꺼번에 맞춥니다.
-2. 노트북에 `heritage_ontology.ttl`을 넣어 `coverage`와 `schema_from_ontology`가 통과하는지 돌립니다(도우미 파일 `kg_helpers.py` 필요).
+1. 위 6장 1~4번과 15번을 먼저 정해 주세요. 정해지면 `.ttl`, `.cypher`, 전처리를 한꺼번에 맞춥니다.
+2. 고친 뒤 `python heritage_schema_check.py`로 coverage·매핑·CSV 일치를 다시 확인합니다.
 3. Neo4j에 적재한 뒤 `heritage_schema.cypher`의 CQ 질의 결과를 4장의 기준값과 맞춰 봅니다.

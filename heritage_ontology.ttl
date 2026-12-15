@@ -1,9 +1,14 @@
 # 경주 문화유산 온톨로지 v1 초안 — 역량 질문 5개 기준 (heritage_preprocess.py의 CSV와 칸 이름을 맞춤)
 # ⚠ 초안입니다. 확인·수정할 것은 CQ_md/heritage_schema_draft.md 6장 참고.
-@prefix kg:   <https://example.org/kg#> .
+@prefix kg:   <https://example.org/kg/> .
+@prefix dct:  <http://purl.org/dc/terms/> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/kg/heritage-ontology> a owl:Ontology ;
+    rdfs:label "경주 문화유산 온톨로지" ;
+    owl:versionInfo "v1 초안 — 역량 질문 5개 기준" .
 
 # ── 클래스 ────────────────────────────────────────────────
 kg:Heritage     a owl:Class ; rdfs:label "문화유산" .
@@ -55,12 +60,12 @@ kg:eventId      a owl:DatatypeProperty ; rdfs:label "사건 키" ; rdfs:domain k
 kg:eventName    a owl:DatatypeProperty ; rdfs:label "사건 이름" ; rdfs:domain kg:Event ; rdfs:range xsd:string .
 kg:activityId   a owl:DatatypeProperty ; rdfs:label "활동 기록 키" ; rdfs:domain kg:Activity ; rdfs:range xsd:string .
 
-# ── 관계에 붙는 값(Neo4j에서는 관계 프로퍼티) — 도우미가 도메인을 못 읽으므로 설명으로만 적는다 ─
-kg:roleEst a owl:DatatypeProperty ; rdfs:range xsd:string ;
-    rdfs:label "역할 [추정] — 관계 mentionsPerson에서는 건립·창건/완성/유언/능묘/사건/기록·문화/언급, Activity에서는 의병/순절·전사/참전·공훈" .
-kg:inName  a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
-    rdfs:label "인물이 명칭에 들어 있는가 — 관계 mentionsPerson에 붙음" .
-kg:evidence a owl:DatatypeProperty ; rdfs:range xsd:string ;
-    rdfs:label "근거 문장 — 관계 mentionsPerson과 Activity에 붙음" .
-kg:siteRule a owl:DatatypeProperty ; rdfs:range xsd:string ;
-    rdfs:label "유적을 정한 규칙(이름/본문 출토) — 관계 partOfSite에 붙음" .
+# ── 역할·근거 (Activity의 값) ──────────────────────────────
+kg:roleEst a owl:DatatypeProperty ; rdfs:label "활동 역할 [추정] 의병/순절·전사/참전·공훈" ;
+    rdfs:domain kg:Activity ; rdfs:range xsd:string .
+kg:evidence a owl:DatatypeProperty ; rdfs:label "활동 근거 문장" ;
+    rdfs:domain kg:Activity ; rdfs:range xsd:string .
+
+# 관계에 붙는 값(RDF로는 못 적음 — schema_from_ontology의 rel_props로 준다):
+#   MENTIONS_PERSON {role_est, in_name, evidence}  역할 [추정] 건립·창건/완성/유언/능묘/사건/기록·문화/언급
+#   PART_OF_SITE    {rule}                          유적을 정한 규칙(이름/본문 출토)
