@@ -5,8 +5,8 @@
         → 유산 · 사건(임진왜란/정유재란) · 인물 · 인물-사건 역할(의병 / 순절·전사 / 참전·공훈)
   CQ2 천마총·금관총에서 출토된 유물 중 국립경주박물관이 관리하는 유산을 출토지별·유형별로 분류
         → 출토지(Site) · 유산-출토지 · 유형(Type) · 관리기관(Organization)
-  CQ3 시대 원문 값에 '통일신라'가 포함된 모든 유산의 원문 시대 표기별·종목별 건수와 전체 건수
-        → 시대 원문(Heritage.era_raw, 한 글자도 고치지 않음) · 시대 묶음(Era 6개) · 묶은 근거(era_basis) · 종목(Kind)
+  CQ3 통일신라 시대 모든 문화유산을 종목별로 분류했을 때 종목별 문화유산 개수는 각각 몇 개인가?
+        → 시대 묶음(Era 6개) · 종목(Kind) · 묶은 근거(era_basis, 롤백용) · 시대 원문(Heritage.era_raw)
   CQ4 문무왕이 건립을 시작하고 신문왕이 완성한 사찰은? 그 석탑에서 발견된 유물과 관리기관은?
         → 인물-유산 역할(건립 시작 / 완성) · 사찰(Site) · 유산 간 언급(석탑 → 사리장엄구) · 관리기관
   CQ5 선덕여왕 특별전: 재위기의 사건·업적 유산을 고르고, 각 유산이 선덕여왕과 어떻게 이어지는지 설명
@@ -392,8 +392,12 @@ def check(t: dict[str, pd.DataFrame]) -> None:
 
     ts = h[h.era_raw.fillna("").str.contains("통일신라")]
     top = ts.kind_name.value_counts()
-    print(f"CQ3 원문에 '통일신라' 포함 {len(ts)}건 · 원문 표기 {ts.era_raw.nunique()}종 · 가장 많은 종목 {top.index[0]}({top.iloc[0]}) · {top.to_dict()}")
     en = t["eras"].set_index("era_id").era_name
+    tn = h[h.era_id.map(en) == "통일신라시대"]
+    print(f"CQ3 통일신라시대 노드 {len(tn)}건 · 종목별 {tn.kind_name.value_counts().to_dict()}")
+    only = tn[tn.era_basis == "원문"]
+    print(f"    (원문으로 묶인 것만 {len(only)}건 · 종목별 {only.kind_name.value_counts().to_dict()} = 롤백했을 때의 답)")
+    print(f"    참고: 원문에 '통일신라' 포함 {len(ts)}건 · 원문 표기 {ts.era_raw.nunique()}종")
     print("    Era 노드별:", {en[k]: {b: int(n) for b, n in g.era_basis.value_counts().items()} for k, g in h.dropna(subset=["era_id"]).groupby("era_id")},
           f"· 시대 관계 없음 {int(h.era_id.isna().sum())}건")
 

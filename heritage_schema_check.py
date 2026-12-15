@@ -13,7 +13,7 @@ class_diagram(onto)
 needs={
  "CQ1":["kg:Heritage","kg:Activity","kg:Event","kg:Person","kg:inHeritage","kg:byPerson","kg:duringEvent","kg:roleEst","kg:eventName","kg:personName","kg:no","kg:name","kg:evidence"],
  "CQ2":["kg:Heritage","kg:Site","kg:partOfSite","kg:siteName","kg:managedBy","kg:Organization","kg:orgName","kg:ofType","kg:HeritageType","kg:typeName","kg:gcodeName"],
- "CQ3":["kg:Heritage","kg:eraRaw","kg:eraBasis","kg:fromEra","kg:Era","kg:eraName","kg:hasDesignation","kg:Designation","kg:kindName"],
+ "CQ3":["kg:Heritage","kg:fromEra","kg:Era","kg:eraName","kg:hasDesignation","kg:Designation","kg:kindName","kg:eraBasis","kg:eraRaw"],
  "CQ4":["kg:Heritage","kg:mentionsPerson","kg:Person","kg:personName","kg:partOfSite","kg:Site","kg:siteName","kg:name","kg:mentionsHeritage","kg:ofType","kg:gcodeName","kg:managedBy","kg:Organization","kg:orgName"],
  "CQ5":["kg:Heritage","kg:mentionsPerson","kg:Person","kg:personName","kg:no","kg:name"],
 }

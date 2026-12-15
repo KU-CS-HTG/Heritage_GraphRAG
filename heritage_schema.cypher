@@ -39,18 +39,16 @@ MATCH (s:Site)<-[:PART_OF_SITE]-(h:Heritage)-[:MANAGED_BY]->(:Organization {org_
 WHERE s.site_name IN ['천마총','금관총']
 RETURN s.site_name AS site, t.type_name AS type, count(h) AS n, collect(h.name) AS heritages ORDER BY site, n DESC;
 
-// CQ3 시대 원문에 '통일신라'가 들어간 모든 유산을 종목별로 정리했을 때 가장 많은 종목은? (원문 조건이라 era_raw로 건다)
-MATCH (h:Heritage)-[:HAS_DESIGNATION]->(d:Designation)
-WHERE h.era_raw CONTAINS '통일신라'
-RETURN d.kind_name AS designation, count(h) AS n ORDER BY n DESC LIMIT 1;
+// CQ3 통일신라 시대 모든 문화유산을 종목별로 분류했을 때 종목별 문화유산 개수는?
+MATCH (h:Heritage)-[:FROM_ERA]->(:Era {era_name:'통일신라시대'}), (h)-[:HAS_DESIGNATION]->(d:Designation)
+RETURN d.kind_name AS designation, count(h) AS n ORDER BY n DESC;
 
-// CQ3-b 같은 조건 — 원문 시대 표기별·종목별 건수 (이전 문장의 질문)
-MATCH (h:Heritage)-[:HAS_DESIGNATION]->(d:Designation)
-WHERE h.era_raw CONTAINS '통일신라'
-RETURN h.era_raw AS era_raw, d.kind_name AS designation, count(h) AS n ORDER BY n DESC, era_raw;
-
-// CQ3-c 시대 노드로 푸는 같은 질문 — '원문'으로 묶인 것만 세야 위와 같다(99건). '연대 추정'을 넣으면 102건
+// CQ3-b 같은 질문 — 연대 추정(롤백 대상)을 빼고 원문에 시대 이름이 있는 것만. 롤백하면 CQ3의 답이 이 값이 된다
 MATCH (h:Heritage {era_basis:'원문'})-[:FROM_ERA]->(:Era {era_name:'통일신라시대'}), (h)-[:HAS_DESIGNATION]->(d:Designation)
+RETURN d.kind_name AS designation, count(h) AS n ORDER BY n DESC;
+
+// CQ3-c 참고: 원문 글자로 거는 조건 ('통일신라'가 포함된 원문)
+MATCH (h:Heritage)-[:HAS_DESIGNATION]->(d:Designation) WHERE h.era_raw CONTAINS '통일신라'
 RETURN d.kind_name AS designation, count(h) AS n ORDER BY n DESC;
 
 // CQ4 문무왕이 건립을 시작하고 신문왕이 완성한 사찰 → 그 사찰의 석탑에서 발견된 유물 → 관리기관
